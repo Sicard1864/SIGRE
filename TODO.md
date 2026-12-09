@@ -37,6 +37,11 @@ Ordonné par priorité : chaque étape dépend des précédentes (le détail et 
 - **5. Contenu** : `tag`, `question_type`, `question`, `answer`, publication (`private`/`pending_review`/`published`), endpoints de création et de lecture.
 - **6. Moteurs SM-2 + Elo** : implémentation pure et testée (SM-2 par question, Elo par tag, pipeline `attempt` transactionnel : SM-2 → Elo → historique). *Le cœur différenciant du projet — conversation Vibe dédiée.*
 - **7. Pratique** : `practice_session`, sélection des questions dues, soumission de tentative, réponse avec `srs` et `elo_deltas` (l'exemple canonique de `doc/style-api.md` § 13).
+- **Faire proto réact pour tester** 
+- **Algo de recommandation** sélectionner plusieur mode de révision (full découverte, révison générale avec un peu de découverte, révision par thème (tag), révision d'un devoir, question, exercice)
+- **système de publication d'exo**
+
+
 - **8. Groupes et devoirs** : `study_group`, membres et rôles, `assignment` avec seuil 17/20, suivi des résultats par le propriétaire.
 - **9. Mise en ligne** : images Docker des 3 serveurs (ébauchées), déploiement (VPS français ou équivalent), HTTPS, sauvegardes PostgreSQL testées, premier tag `v0.1.0`.
 
