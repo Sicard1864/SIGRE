@@ -1,9 +1,9 @@
 # CONTEXT.md — Projet SIGRE
 
 > **Rôle de ce fichier :** carte d'identité du projet et porte d'entrée du dépôt. Un lecteur humain ou une IA commence ici.
->
+
 > **Projet :** Système Informatique de Gestion de Révisions Espacées (SIGRE)
->
+
 > **Dernière mise à jour :** 16/11/2026
 
 ## Problème
@@ -26,7 +26,7 @@ Le détail complet (vision, cas d'usage, fonctionnalités, thèmes, stack, sécu
 ## Utilisateurs cibles
 
 | Profil | Fréquence attendue | Contexte |
-|---|---|---|
+| --- | --- | --- |
 | Élèves (primaire → études sup.) | quotidienne, sessions courtes | révisions, renforcement des bases |
 | Enseignants | hebdomadaire (préparation + suivi) | classe, devoirs, contrôles imprimables |
 | Adultes en (re)formation | régulière | auto-formation structurée |
@@ -38,9 +38,9 @@ Le détail complet (vision, cas d'usage, fonctionnalités, thèmes, stack, sécu
 - **Budget :** gratuit, sans publicité ; coûts serveurs fixes et maîtrisés ; hébergement souverain préféré (VPS Debian).
 - **Compétences disponibles :** développeur junior C#/.NET en poste (React/TS et SQL déjà utilisés) ; Rust découvert via ce projet. Détail dans `ABOUT_ME.md`.
 - **Stack (décision actée, V1) :** backend Rust (Axum + SQLx), frontend React + TypeScript, PostgreSQL 16 (15 minimum pour `UNIQUE NULLS NOT DISTINCT`). Justification dans `ABOUT_PROJECT.md` § 0 et § 2.2. Environnement de développement sous Windows ; monolithe déployé en 3 serveurs Docker (back, base, front), CI/CD et tests dès le premier jour (`ABOUT_PROJECT.md` § 2.10).
-  - **Décision tranchée :** l'alternative C#/.NET est écartée pour ce projet. Le guide C# est remplacé par `STYLE_RUST.md` (une table de correspondance C# → Rust y facilite la transition). L'ADR-001 reste à rédiger pour formaliser la décision.
+    - **Décision tranchée :** l'alternative C#/.NET est écartée pour ce projet. Le guide C# est remplacé par `STYLE_RUST.md` (une table de correspondance C# → Rust y facilite la transition). L'ADR-001 reste à rédiger pour formaliser la décision.
 - **Souveraineté et open-source :** composants 100 % libres, données sous juridiction française, auto-hébergeable.
-- **Cadre légal :** RGPD (public jeune : consentement parental < 15 ans à valider juridiquement), pas de politique ni de religion dans les contenus, licences CC BY-SA respectées pour les sources libres.
+- **Cadre légal :** RGPD (public jeune : consentement parental \< 15 ans à valider juridiquement), pas de politique ni de religion dans les contenus, licences CC BY-SA respectées pour les sources libres.
 - **Compatibilité :** Debian côté serveur, Firefox (Gecko) côté client en priorité, WCAG 2.1 AA.
 
 ## Hypothèses
@@ -69,7 +69,7 @@ Mesurables dès le MVP :
 Reprises de `DOMAIN_MODEL.md` § 9 et `ABOUT_PROJECT.md` § 7 — à trancher avant d'ouvrir les contributions :
 
 - versionnage des questions (une question corrigée change le sens des anciennes réponses) ;
-- consentement parental (< 15 ans, RGPD art. 8) et connaissance de l'âge à l'inscription ;
+- consentement parental (\< 15 ans, RGPD art. 8) et connaissance de l'âge à l'inscription ;
 - biais de population des difficultés Elo ;
 - cycles dans l'arborescence des tags ;
 - identifiants énumérables dans les URL (`public_id` UUID ?) ;
@@ -80,7 +80,7 @@ Reprises de `DOMAIN_MODEL.md` § 9 et `ABOUT_PROJECT.md` § 7 — à trancher av
 Un besoin = un fichier. En cas de doute, la vérité appartient au fichier listé ; les autres renvoient vers lui.
 
 | Question | Fichier |
-|---|---|
+| --- | --- |
 | Par quoi commencer ? (ce fichier) | `CONTEXT.md` |
 | Le quoi et le pourquoi du produit | `ABOUT_PROJECT.md` |
 | Les données : tables, décisions, flux d'une réponse | `DOMAIN_MODEL.md` (+ `V0001__initial_schema.sql`) |

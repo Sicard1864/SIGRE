@@ -1,6 +1,6 @@
 # Cahier des Charges — Plateforme d'Apprentissage par Répétition Espacée
 
-**Version :** 3.1 — architecture et navigation déléguées à leurs documents dédiés (`ARCHITECTURE.md`, `NAVIGATION.md`) ; 3.0 : décisions V1 actées (stack Rust + React/TypeScript, monolithe en 3 serveurs, tests et CI/CD dès le premier jour).
+**Version :** 3.3 — portée SM-2 actée (mise à jour uniquement en révision ou sur marquage explicite, § 3.2), références internes corrigées après renumérotation ; 3.2 : spécifications des moteurs Elo (§ 3.3) et SM-2 (§ 3.2) ; 3.1 : architecture et navigation déléguées à leurs documents dédiés ; 3.0 : décisions V1 actées (stack Rust + React/TypeScript, monolithe en 3 serveurs, tests et CI/CD dès le premier jour).
 **Projet :** Système Informatique de Gestion de Révisions Espacées (SIGRE)
 **Fichier :** `ABOUT_PROJECT.md` (ce document remplace `SPECIFICATIONS.md`)
 **Statut :** brouillon de travail
@@ -9,7 +9,7 @@
 
 ## 0. Synthèse (QUOI / POURQUOI / COMMENT)
 
-Créer une plateforme d'apprentissage web **gratuite, open-source et communautaire**, combinant des mécanismes scientifiques d'optimisation de la mémoire (répétition espacée SM-2/FSRS, courbe de l'oubli, principe de Pareto) avec un système de classement de niveau (Elo), pour offrir un suivi pédagogique ultra-personnalisé.
+Créer une plateforme d'apprentissage web **gratuite, open-source et communautaire**, combinant des mécanismes scientifiques d'optimisation de la mémoire (répétition espacée (SM-2 en V1, FSRS en horizon V2), courbe de l'oubli, principe de Pareto) avec un système de classement de niveau (Elo), pour offrir un suivi pédagogique ultra-personnalisé.
 
 **Pourquoi Rust + React/TypeScript ?**
 
@@ -53,12 +53,13 @@ Créer une plateforme d'apprentissage web **gratuite, open-source et communautai
 5. **Double notation du niveau** :
    - niveau initial défini par le créateur, affiné par les contributeurs ;
    - second indicateur **auto-calibré par les résultats** (ex. : un exercice raté par des 3ᵉ en milieu d'année mais réussi par des 2ᵈᵉ en fin d'année → niveau recalé « début/milieu de seconde »). Le moteur Elo réalise ce calibrage naturellement.
+    L'Elo d'une question n'est affiné que lors des confrontations « à froid » (modes entraînement et découverte, § 3.3) : les révisions mesurent la mémoire de celui qui les fait, pas la difficulté intrinsèque de la question.
 6. **Devoirs / contrôles** : le prof sélectionne une suite d'exercices (par niveau cible et sujet, ex. « terminale — nombres imaginaires ») et la propose en devoirs ou en **contrôle imprimable** ; le contrôle papier peut être scanné et corrigé automatiquement ou manuellement.
-7. **Periods de travail** : le chef de groupe affecte une liste d'exercices sur une période donnée.
+7. **Périodes de travail** : le chef de groupe affecte une liste d'exercices sur une période donnée.
 8. **Suivi anti-triche** : le chef de groupe consulte les réponses des devoirs **avec le temps passé** sur chaque exercice.
 9. **Test de niveau initial** : dans un thème/tag, l'application génère aléatoirement des exercices de niveaux variés pour situer l'utilisateur (placement type Elo).
 10. **Défi quotidien** : l'application propose chaque jour des exercices couvrant les connaissances qui « datent » (révision) et celles en cours d'apprentissage — SRS **macro** (savoir-faire : ex. théorème de Pythagore) et SRS **micro** (savoirs par cœur : formules, vocabulaire).
-11. **Personnalisation avancée** : en cas d'usage régulier, renouvellement personnalisé des exercices selon les résultats des précédents contrôles (courbe d'oubli + apprentissage).
+11. **Personnalisation avancée** : en cas d'usage régulier, renouvellement personnalisé des exercices selon les résultats des précédents contrôles (courbe de l'oubli + apprentissage).
 12. **Reprise après interruption** : si l'application n'a pas été utilisée depuis longtemps, le professeur peut **ignorer les recommandations obsolètes** et re-sélectionner manuellement une suite d'exercices (comme à l'initialisation).
 13. **Accessibilité « jeu vidéo »** : simplicité d'usage comparable à un jeu, défis quotidiens, succès déblocables — pour ancrer l'habitude de revenir régulièrement.
 
@@ -218,7 +219,7 @@ flowchart TD
   U["Utilisateur (navigateur / Firefox en priorité)"] --> SPA["SPA React + TypeScript (Vite)"]
   SPA -->|"HTTPS / JSON (REST)"| GW["API Axum (Rust, Tokio)"]
   GW --> AUTH["Module Auth (argon2, JWT, refresh)"]
-  GW --> SRS["Moteur SRS (SM-2 / FSRS)"]
+  GW --> SRS["Moteur SRS (SM-2, V1)"]
   GW --> ELO["Moteur Elo (par tag)"]
   GW --> RECO["Moteur de recommandation (écart Elo, priorités)"]
   GW --> NOTIF["Service de rappels / notifications"]
@@ -235,12 +236,14 @@ flowchart TD
 
 > **Diviser pour mieux régner :** ce paragraphe ne donne que la vue d'ensemble. Le détail complet — organisation du dépôt, crates et couches, flux d'une réponse, tests, Docker, CI/CD, décisions — vit dans **`ARCHITECTURE.md`**.
 
-### 2.10 Tests et CI/CD (dès le premier jour)
+> **Moteur SRS interchangeable :** le calcul SM-2 vit derrière un trait Rust unique (`SrsEngine` : entrée = état + `recall_grade`, sortie = nouvel état). FSRS (V2) sera une seconde implémentation du même trait : aucun changement du pipeline de réponse, des routes ni du schéma (hors colonnes de paramétrage). C'est ce qui rend la migration V1 → V2 peu coûteuse.
+
+### 2.4 Tests et CI/CD (dès le premier jour)
 
 **Principe V1 : la pipeline doit être verte avant d'écrire la première ligne de logique métier.** Chaque commit passe par elle ; rien ne part en production si elle échoue.
 
 **Pyramide de tests :**
-- **Unitaires** : les moteurs SM-2 et Elo, cœur du projet (§ 3.1), testés exhaustivement (bornes, monotonie, historique) ;
+- **Unitaires** : les moteurs SM-2 et Elo, cœur du projet (§ 3.1 à § 3.3), testés exhaustivement (bornes, monotonie, historique, gel, dérive) ;
 - **Intégration** : l'API contre un PostgreSQL éphémère (testcontainers), y compris les contraintes de `V0001` ;
 - **E2E** : Playwright sur les parcours critiques (inscription, session de révision, devoir).
 
@@ -257,9 +260,9 @@ flowchart TD
 
 **CD :** merge sur `main` = build des images + déploiement (compose) sur le VPS. `main` est ce qui tourne en production (`GIT_WORKFLOW.md`). Les conventions de code qui rendent tout cela vérifiable sont dans `STYLE_RUST.md`, `STYLE_REACT.md`, `STYLE_API.md` et `STYLE_SQL.md`.
 
-### 2.4 Modèle Métier
+### 2.5 Modèle Métier
 
-> **Diviser pour mieux régner :** le modèle métier vit dans son propre document. Ce paragraphe ne donne que la vue fonctionnelle nécessaire au cahier des charges ; le détail (tables, colonnes, contraintes, décisions justifiées) est dans **`DOMAIN_MODEL.md`**, dont la source de vérité technique est **`V0001__initial_schema.sql`**. Toute évolution modifie les deux dans le même commit.
+> **Diviser pour mieux régner :** le modèle métier vit dans son propre document. Ce paragraphe ne donne que la vue fonctionnelle nécessaire au cahier des charges ; le détail (tables, colonnes, contraintes, décisions justifiées) est dans **`DOMAIN_MODEL.md`**, dont la source de vérité technique est **`V0001__initial_schema.sql`**. Toute évolution modifie les deux, dans le même commit.
 
 **Vue fonctionnelle :** la base stocke l'état et garantit sa cohérence (contraintes `CHECK`, arcs exclusifs, index partiels, déclencheur `updated_at`) ; les calculs (SM-2, Elo) se font dans l'application. Sept domaines : référentiels, comptes & social, contenu pédagogique, tags, devoirs & pratique, apprentissage adaptatif (SRS & Elo), avis & modération.
 
@@ -273,7 +276,7 @@ flowchart TD
 
 **Encore à modéliser** (voir `DOMAIN_MODEL.md` § 11) : badges / succès / séries de jours, notifications et rappels, médias multiples (`media`), forum, validations communautaires (`pending_review`).
 
-### 2.5 Sécurité
+### 2.6 Sécurité
 
 - **Mots de passe** : Argon2id (sel unique + poivre applicatif via variable d'environnement) — pas de BCrypt maison.
 - **Authentification** : JWT courte durée + **refresh token** rotatif ; plus tard, clés d'API asymétriques pour les intégrations.
@@ -282,19 +285,19 @@ flowchart TD
 - **RGPD / CNIL** : minimisation des données, consentement parental pour les moins de 15 ans (RGPD art. 8, à faire valider juridiquement), droit à l'export ; **suppression = anonymisation du compte** (pseudo remplacé, email et mot de passe effacés, contenu publié conservé). Journal de traçabilité. Horizon référentiels : SecNumCloud.
 - **Traçabilité** : audit log des actions sensibles.
 
-### 2.6 Accessibilité
+### 2.7 Accessibilité
 
 - Compatible lecteurs d'écran, navigation clavier complète, respect des normes **WCAG 2.1 AA** (et RGAA pour le contexte français).
 - Contrastes validés en mode clair et sombre.
 
-### 2.7 Performance & Éco-conception
+### 2.8 Performance & Éco-conception
 
 - **Lazy loading** React (code splitting par route), compression (gzip/brotli), images optimisées.
 - **Appels réseau limités** : cache TanStack Query, pagination, batch des mises à jour SRS/Elo.
 - **Côté Rust** : connexions PostgreSQL poolées, requêtes vérifiées à la compilation (SQLx), empreinte mémoire très faible → serveurs sobres (éco-conception, coût réduit).
 - Objectif : une session de révision de 10 minutes doit fonctionner avec une connexion mobile faible (mode hors-ligne ultérieur via service worker).
 
-### 2.8 Palette de couleurs
+### 2.9 Palette de couleurs
 
 | Élément | Light Mode | Dark Mode |
 |---|---|---|
@@ -310,7 +313,7 @@ flowchart TD
 - Icônes en versions désaturées (discrétion).
 - **Contraste (correction WCAG, détail dans `NAVIGATION.md` § 2.3)** : sur fonds clairs, boutons CTA et liens passent par `#0E7490` (cyan-700) — le texte blanc sur `#06B6D4` échoue au ratio 3:1 ; `#06B6D4` reste l'accent du mode sombre et de la décoration.
 
-### 2.9 UX / UI
+### 2.10 UX / UI
 
 - **7 à 14 éléments maximum par écran** (charge cognitive).
 - Inspiration jeux vidéo : menus thématiques, parcours déblocables et évolutifs, retour arrière simple et compréhensible.
@@ -329,21 +332,30 @@ flowchart TD
 ```mermaid
 flowchart TD
   A["1. Ouverture (ou reprise) d'une practice_session : free, exercise, assignment, daily_challenge, placement_test ou srs_review"] --> B["2. L'utilisateur répond : une ligne attempt (score_ratio, recall_grade, duration_ms)"]
-  B --> C["3. Moteur SRS (micro) : maj srs_state depuis recall_grade : ease_factor, interval_days, due_at"]
-  C --> D["4. Moteur Elo (macro), pour chaque tag de la question"]
+    B --> C["3. Moteur SRS (micro) : si mode révision, maj srs_state depuis recall_grade (portée § 3.2)"]
+  C --> D["4. Moteur Elo (macro), pour chaque tag de la question, selon le mode de la session (voir § 3.3)"]
   D --> E["Création de account_tag et de l'elo_rating du compte s'ils n'existent pas"]
-  E --> F["Calcul de la probabilité théorique P à partir des deux Elo"]
+  E --> F["Calcul de la probabilité théorique E à partir des deux Elo"]
   F --> G["Score réel R = attempt.score_ratio"]
-  G --> H["Maj de l'Elo du compte et de celui de la question + une ligne elo_rating_history chacun"]
+  G --> H["Maj des Elo compte et question selon la matrice mode × entité (§ 3.3) + une ligne elo_rating_history chacun"]
   H --> I["5. Les nouvelles valeurs alimentent la file de révision (due_at) et la recommandation (écart d'Elo)"]
 ```
 
 Détail de la couche Elo :
 - `score_ratio` (0 à 1, **partiel inclus** : QCM à plusieurs bonnes réponses, texte à trous partiellement juste) est directement le score réel *R* de l'Elo. Pour une flashcard auto-évaluée, l'application le déduit du `recall_grade`.
 - `score_ratio` et `recall_grade` sont volontairement distincts : une réponse juste trouvée péniblement (`score_ratio = 1`, `recall_grade = 3`) ne doit pas espacer la révision autant qu'une réponse immédiate (`recall_grade = 5`).
-- Pour **chaque tag de la question**, mise à jour de l'Elo du compte et de celui de la question, avec historisation (`elo_rating_history`). Un exercice porte aussi son Elo par tag (utile aux devoirs).
+- Pour **chaque tag de la question**, mise à jour de l'Elo du compte et de celui de la question **selon la matrice mode × entité du § 3.3** (l'Elo d'une question est gelé en mode révision), avec historisation (`elo_rating_history`). Un exercice porte aussi son Elo par tag (utile aux devoirs).
 - Résultat lisible : « Dans le tag *Géométrie*, Alice vaut 1620, la question *Triangles ①* vaut 1480 ».
 - C'est ce calibrage continu qui réalise la **double notation du niveau** des exercices (niveau initial déclaré par le créateur, auto-corrigé par les résultats réels ; question ouverte : faire dériver l'Elo de départ du niveau déclaré plutôt que de 1500).
+
+**Échelle `recall_grade` et mappings (décision actée) :**
+
+- Échelle interne : 0..5 (qualité SM-2 : 5 = réponse parfaite, 3 = juste mais laborieuse, < 3 = ratée).
+- **UI flashcard : 4 boutons**, pas 6 : `Encore` → 0, `Difficile` → 3, `Correct` → 4, `Facile` → 5. Une échelle fine est artificielle pour l'utilisateur ; 4 boutons suffisent au moteur (compromis : moins de granularité sur `q=1,2`, sans effet pratique sur EF).
+- **Flashcard → `score_ratio`** : `q ≥ 3` → 1.0 ; `q < 3` → 0.0.
+- **Question non flashcard → `recall_grade`** (dérivation) : `score_ratio = 1.0` → 5 ; `score_ratio ≥ 0.85` → 3 ; sinon 0. Règle volontairement grossière en V1, affinable plus tard avec `duration_ms`.
+
+En conséquence, l'étape 3 du pipeline (§ 3.1) se lit : `srs_state` n'est mis à jour **qu'en mode révision** (portée exacte au § 3.2), depuis `recall_grade` (auto-évalué pour une flashcard, **dérivé de `score_ratio`** pour les autres types).
 
 **Matrice SM-2 / Elo — qui porte quoi :**
 
@@ -354,14 +366,130 @@ Détail de la couche Elo :
 | Sur le compte | non | oui (porté par `account_tag`) |
 | Par rapport aux tags | ignore les tags (micro : la question elle-même) | toujours dans un tag (macro) |
 
-### 3.2 Rappels, défis et objectifs
+### 3.2 Spécification du moteur SM-2 (V1)
+
+**Portée — quand SM-2 s'applique (décision actée) :** `srs_state` n'est écrit que dans deux cas :
+
+1. **Mode révision** : la carte due est répondue, son état est mis à jour. C'est le seul mode qui fait *vivre* l'état.
+2. **Marquage explicite « Ajouter à mes révisions »** : depuis la correction, la fiche d'une question ou le résumé de séance, sur une question rencontrée en entraînement ou en découverte. L'action **crée** la ligne `srs_state` (valeurs initiales ci-dessous, `due_at` = maintenant) ; la réponse en cours ne compte pas comme une répétition, la carte sera servie à la prochaine séance de révision.
+
+Conséquences assumées :
+- La file de révision est **opt-in** : une question jamais marquée n'y entre jamais. C'est cohérent avec le cas d'usage 2 (« non-contrainte ») : l'application ne force personne à réviser.
+- L'Elo, lui, reste automatique dans tous les modes (§ 3.3) : une question peut avoir un Elo sans avoir de `srs_state`.
+- Un entraînement ou un test de niveau ne touche donc jamais au calendrier de révision.
+- Côté interface, le marquage doit exister à trois endroits : écran de correction, fiche d'exercice, résumé de séance (`NAVIGATION.md` § 7).
+
+**État SRS d'une question** (table `srs_state`, une ligne par compte × question) :
+
+| Champ | Rôle | Valeur initiale |
+|---|---|---|
+| `repetition_count` (`n`) | répétitions réussies consécutives | 0 |
+| `ease_factor` (`EF`) | vitesse d'espacement | 2.5 |
+| `interval_days` (`I`) | intervalle courant, en jours | 0 |
+| `due_at` | date de la prochaine révision | date de création (carte immédiatement due) |
+| `last_reviewed_at` | date de la dernière réponse | null |
+
+**Mise à jour à chaque réponse** (qualité `q` = `recall_grade`, échelle SM-2 0..5) :
+
+```
+si q < 3 :                          // réponse ratée
+    n' = 0 ; I' = 1                 // reprogrammée au lendemain
+sinon :                              // réponse réussie
+    n' = n + 1
+    si   n' = 1 : I' = 1
+    sinon si n' = 2 : I' = 6
+    sinon        : I' = arrondi(I × EF)
+
+EF' = EF + (0.1 - (5-q) × (0.08 + (5-q) × 0.02))
+si EF' < 1.3 : EF' = 1.3            // garde-fou : EF jamais < 1.3
+
+due_at' = date de la réponse + I' jours
+```
+
+**Tests unitaires exigés** (complètent § 2.4) : EF ne descend jamais sous 1.3 même à `q=0` répété ; échec → `n=0, I=1` ; intervalles 1 puis 6 aux deux premières réussites ; croissance monotone des intervalles pour une suite de `q≥3` ; `due_at` cohérent avec `I` (y compris arrondi).
+
+**Limites assumées de SM-2 en V1** : (1) SM-2 ignore le retard : une carte vue 10 jours après `due_at` est reprogrammée comme si elle était à l'heure (l'urgence reste gérée par la matrice de priorité, pas par le moteur) ; (2) l'espacement ne réagit qu'à la qualité, pas au temps de réponse ; (3) EF évolue lentement (une carte devient « facile » sur plusieurs réponses). Ces limites motivent FSRS en V2 (modèle de probabilité d'oubli, note binaire suffisante) — voir le trait `SrsEngine`, § 2.3.
+
+### 3.3 Spécification du moteur Elo (V1)
+
+**Rôles (décision actée) — un seul système par décision :**
+
+| Système | Question à laquelle il répond | Portée |
+|---|---|---|
+| **Elo** | « Quel est mon niveau / la difficulté du contenu ? » (notation) | Macro (tag) |
+| **SM-2** | « Quand revoir cette question ? » (planification) | Micro (question) |
+| **Mode d'apprentissage** | « Laquelle maintenant ? » (stratégie de sélection) | Session |
+
+Le mode est dérivé du type de session (`practice_session.session_type`) :
+`srs_review` → **révision** ; `placement_test` → **découverte** ; `free` / `exercise` → **entraînement**.
+`assignment` et `daily_challenge` : **à trancher — bloqueur des étapes 7 et 8 de la feuille de route (§ 4)**. Options en présence :
+
+- `daily_challenge` : le défi mélange cartes dues et cartes nouvelles ; la voie naturelle est un **traitement par carte** (due → révision, nouvelle → découverte), déjà cohérent avec la portée SM-2 du § 3.2. Reste à confirmer.
+- `assignment` : (a) **entraînement** — K complet compte et question ; simple (une seule matrice), mais un devoir suit une classe entière sur les mêmes exercices : l'échantillon est biaisé (une population captive, triche possible) et peut dériver les difficultés de questions ; (b) **évaluation** — K complet compte, gel question : mesure propre du niveau de l'élève, protège le matchmaking des futurs utilisateurs, au prix d'une colonne de plus dans la matrice ci-dessous.
+
+**Échelle et valeurs de départ :**
+
+- Probabilité attendue : `E = 1 / (1 + 10^((R_b − R_a) / 400))`. Le diviseur calibre l'échelle :
+  hypothèse de travail, écart 6ᵉ → prépa ≈ 1200 points (E ≈ 0,001) — **à valider par la calibration** (§ 7, TODO).
+- Score réel : `S = attempt.score_ratio` (partiel inclus).
+- Mise à jour : `R' = R + K × (S − E)`, avec historisation (`elo_rating_history`).
+- Départ compte : dérivé du niveau déclaré si fourni, sinon moyenne de la population (ex. 1500).
+  Départ question : dérivé du niveau déclaré par le créateur, sinon 1500.
+
+**Matrice de mise à jour — K par mode × entité (décision actée sur la structure, valeurs à calibrer) :**
+
+| | Entraînement | Révision | Découverte |
+|---|---|---|---|
+| **Elo du compte** | K complet | K réduit | K réduit |
+| **Elo de la question** | K complet | **gel (pas de mise à jour)** | K réduit |
+
+- *Pourquoi* : en révision, la réussite est provoquée par la mémoire (`p > E` structurellement).
+  Comptabiliser les réussites dériverait les notes de `K × (p − E)` par match : l'utilisateur
+  monterait, les questions descendraient, durablement. Le gel des questions protège le
+  matchmaking de **tous** les futurs utilisateurs ; le K réduit côté compte conserve le signal
+  fort « échouer du facile » sans la dérive.
+- K décroît avec le nombre de matchs de l'entité (`game_count` : période de calibration à `K_max`, puis
+  plancher). Plancher compte > plancher question : le niveau d'une personne évolue, la
+  difficulté d'une question est quasi statique. Valeurs numériques : à calibrer.
+
+**Cible de sélection par mode (matchmaking) :**
+
+- **Entraînement** : E cible ≈ 0,75–0,8, soit une question ~150–250 points sous le niveau
+  (« difficulté désirable »). C'est aussi le mode le plus informatif pour la notation.
+- **Révision** : SM-2 décide (la carte due est la carte due) ; l'Elo n'est qu'un filtre de
+  secours — au-delà d'un seuil d'écart (à calibrer, ex. 600 points), la question est signalée
+  pour recadrage plutôt que servie.
+- **Découverte** : placement — 2–3 questions de niveaux échelonnés dans le nouveau tag,
+  note initiale = moyenne de la population, mises à jour à K réduit.
+
+**Propriétés du système (décisions actées) :**
+
+- **Relatif, pas absolu** : les questions servent d'intermédiaires entre utilisateurs qui ne
+  s'affrontent jamais directement (comparaison indirecte via adversaires communs) — c'est ce
+  qui rend les notes comparables entre cohortes annuelles.
+- **Auto-correction du matchmaking** : une question dont la note dérive entre dans la bande de
+  service d'utilisateurs plus faibles, qui la ratent, ce qui la remonte.
+- **Sur-note légère acceptée** : auto-limitante (équilibre `p = E` ; les gains s'éteignent quand
+  `E → 1`, un échec coûte ~10 réussites) et corrigée par le mode entraînement.
+- **Dérive lente résiduelle = amélioration du niveau de la population** : acceptée.
+  Conséquence assumée : la signification absolue d'une note glisse dans le temps. Pas d'ancre
+  absolue en V1 ; un réancrage périodique sur questions étalons est une dette différée.
+- **Angle mort assumé** : les extrémités de l'échelle (questions très faciles / très dures)
+  sont peu denses — la boucle de correction ne s'active que dans la bande de service.
+
+**Tests unitaires exigés** (complètent § 2.4) : `E_a + E_b = 1` ; conservation de la somme des
+notes avec K symétrique ; gel de l'Elo question en mode révision ; décroissance de K avec le
+nombre de matchs ; asymétrie (échec sur question attendue ≫ gain d'une réussite attendue) ;
+absence de dérive systématique quand `p = E`.
+
+### 3.4 Rappels, défis et objectifs
 
 - **Défi quotidien** : généré chaque nuit (job planifié) à partir des cartes `due_at` échues + objectifs en cours ; notifié selon les préférences utilisateur.
 - **Rappels** : file de notifications (`scheduled_at`) ; canaux e-mail / push web ; désactivables par l'utilisateur.
 - **Objectifs** : barre minimale de réussite stockée dans `assignment.pass_threshold_ratio` (ex. 0,850 = 17/20), avec échéance `due_at` optionnelle ; le tableau de bord montre la progression vers la barre, jamais un classement par moyenne.
-- **Matrice de priorité** : score de priorité = urgence SRS (retard) × écart Elo (contenu trop facile/difficile à ajuster) × poids du tag.
+- **Matrice de priorité** : score de priorité = urgence SRS (retard) × écart Elo **par rapport à la cible du mode** (§ 3.3) × poids du tag
 
-### 3.3 Rôles et droits
+### 3.5 Rôles et droits
 
 | Rôle | Capacités |
 |---|---|
@@ -370,7 +498,7 @@ Détail de la couche Elo :
 | Contributeur / communauté | Proposer et valider des exercices publics (revue : doublons, droits d'auteur, contenus sensibles) |
 | Administrateur | Modération, gestion des comptes, audit |
 
-### 3.4 Estimation de la charge
+### 3.6 Estimation de la charge
 
 À mesurer dès le MVP, avec pour hypothèses de travail : une session type = 20 réponses (payloads < 2 Ko aller, < 5 Ko retour) ; stockage par utilisateur < 10 Mo/an hors médias ; le moteur SM-2 + Elo est O(nombre de tags partagés) par réponse, négligeable. Points à instrumenter : coût du job nocturne des défis (1 requête groupée par utilisateur actif), envoi des notifications, taille des embeddings pgvector si activés.
 
@@ -387,9 +515,9 @@ Ordre V1 : socle, les 3 tiers, les relier par l'API, puis l'utilisateur et l'aut
 | 2 | Les relier par l'API | une route de bout en bout (front → back → base) | le front affiche le résultat d'un `SELECT 1` |
 | 3 | Compte utilisateur | inscription / connexion, Argon2id (sel + poivre), compte anonyme | un compte persiste et peut se reconnecter |
 | 4 | Authentification | JWT courte durée + refresh token rotatif, middleware du compte courant | routes protégées : 401 / 403 corrects |
-| 5 | Contenu | questions / exercices, types de questions, statuts de publication | un prof crée un exercice privé et le rejoue |
-| 6 | Moteurs | SM-2 (`srs_state`) et Elo (`elo_rating` + historique), pipeline de réponse complet (§ 3.1) | les tests des moteurs sont verts |
-| 7 | Pratique | `practice_session` (6 types), défi quotidien, matrice de priorité | une session d'`srs_review` fonctionne de bout en bout |
+| 5 | Contenu | questions / exercices, types de questions, statuts de publication, **marquage « Ajouter à mes révisions »** (§ 3.2) | un prof crée un exercice privé et le rejoue |
+| 6 | Moteurs | **SM-2 uniquement** (`srs_state`, spec § 3.2) et Elo (spec § 3.3, `elo_rating` + historique), pipeline de réponse complet (§ 3.1) | les tests exigés § 3.2 et § 3.3 sont verts |
+| 7 | Pratique | `practice_session` (6 types), défi quotidien, matrice de priorité — **mapping des modes `assignment`/`daily_challenge` requis (§ 3.3)** | une session d'`srs_review` fonctionne de bout en bout |
 | 8 | Groupes & devoirs | `study_group`, `assignment` (`pass_threshold_ratio`), temps passé | les cas d'usage 1 à 8 du § 1.2 sont jouables |
 | 9 | Mise en ligne | Dockerfile prod, déploiement VPS, README, documentation | accessible depuis Firefox |
 
@@ -450,6 +578,7 @@ Notes brutes conservées volontairement, à cadrer plus tard — rien de bloquan
 - `README.md` — comment builder, lancer, tester.
 - ADR (decision records) pour chaque choix technique, en commençant par la stack (Rust vs C#/.NET).
 - Arborescence des tags + liste complète des pays (scripts de données).
-- Spécification des algorithmes : formule Elo exacte (K-factor, Elo de départ éventuellement dérivé du niveau déclaré), SM-2, règle flashcard (`recall_grade` → `score_ratio`).
-- Questions ouvertes à trancher avant d'ouvrir les contributions : versionnage des questions, consentement parental (< 15 ans, RGPD art. 8), biais de population des difficultés, cycles dans l'arborescence des tags, identifiants énumérables dans les URL (`public_id` UUID ?), tags de niveau (CP → Bac+8).
-- Plan de tests et matrice de conformité (critères qualité §2.1, WCAG, RGPD).
+- Calibration Elo (**avant l'étape 7**) : valeurs de K et planchers, cible E d'entraînement, seuil du filtre de révision, validation du diviseur d'échelle.
+- Mapping des modes pour `assignment` et `daily_challenge` (**bloqueur des étapes 7-8**, options au § 3.3).
+- Questions ouvertes à trancher avant d'ouvrir les contributions : versionnage des questions, consentement parental (< 15 ans, RGPD art. 8), cycles dans l'arborescence des tags, identifiants énumérables dans les URL (`public_id` UUID ?), tags de niveau (CP → Bac+8) ; **alignement des deux seuils à 0,85** (réussite de rappel du § 3.1 vs barre de devoir du § 3.4) : voulu ou accidentel ?
+- Plan de tests et matrice de conformité (critères qualité § 2.1, WCAG, RGPD).
